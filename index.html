@@ -9735,6 +9735,12 @@ document.addEventListener("pointerdown", (e) => { for (const d of document.query
 // 无论哪里，都是不允许出现的”): where its controls, More controls opened, all its controls shown, or its readouts reach the
 // page's status line (.capsule) or the bar, the readouts' block, then the controls', take what room is left and scroll.
 // Run as a page shows, as More controls or “Show all controls” open, and whenever the column's size changes.
+// the part of the column the pointer rests on (fitColumn leaves it whole): set after a short rest, so a part that grows
+// under the pointer does not hand the focus back and forth
+let fitFocus = null;
+{ let ft = 0; const PART = ".ros, .turns, .text > .controls, .morectl[open] > .controls";
+  const set = (e) => { clearTimeout(ft); ft = setTimeout(() => { if (fitFocus === e) return; fitFocus = e; try { fitColumn(slides[cur]); } catch (x) {} }, 250); };
+  document.addEventListener("pointerover", (ev) => { const p = ev.target && ev.target.closest ? ev.target.closest(PART) : null; const col = ev.target && ev.target.closest ? ev.target.closest(".slide > .text, .only > .text") : null; if (p) set(p); else if (!col) set(null); }, true); }
 function fitColumn(s) {
   const t = s && s.querySelector(":scope > .text, .only:not([hidden]) > .text"); if (!t || !t.getClientRects().length) return;
   // measured in the stage's own layout (offsetTop/offsetHeight): what an entrance animation moves or scales is not counted,
@@ -9749,15 +9755,21 @@ function fitColumn(s) {
   const flow = () => Math.max(...[...t.children].filter((c) => shown(c) && getComputedStyle(c).position !== "absolute").map((c) => oy(c) + c.offsetHeight), 0);
   // (the readouts first, then the controls, then the steps; each down to a few lines, then, if the column is still too
   // tall, each down to two lines)
-  const fits = [".ros", ".morectl[open] > .controls", ":scope > .controls", ".turns"].flatMap((q) => [...t.querySelectorAll(q)]).filter(shown);
+  // (More controls, open, is what the reader came for: the steps give way first, and its own list keeps room to pick
+  // from, at least 220 px; the owner, 2026-11-28: “when enter more controls part, window seems too small, hard to select”)
+  // (the part under the pointer is not cut: a reader works one part at a time, so the one they rest on opens whole and
+  // the others give way; the owner, 2026-11-28: “可以鼠标hover的时候拉长？因为人不可能同时控制俩panel吧”)
+  const fits = [".ros", ".turns", ":scope > .controls", ".morectl[open] > .controls"].flatMap((q) => [...t.querySelectorAll(q)]).filter(shown);
   for (const e of fits) { e.style.maxHeight = ""; e.classList.remove("fitscroll"); }
+  if (fitFocus && fits.includes(fitFocus)) fits.splice(fits.indexOf(fitFocus), 1);
   for (const least of [96, 56]) for (const e of fits) {
     const over = flow() - limit; if (over <= 0) return;
-    const h = e.offsetHeight; if (h <= least) continue;
+    const floor = e.matches(".morectl > .controls") ? Math.max(least, 220) : least;
+    const h = e.offsetHeight; if (h <= floor) continue;
     // (cut between its rows, never through one: a row's letters are whole or scrolled away; a paper's review, “tails cut”)
-    let want = Math.max(least, Math.floor(h - over)); const top = oy(e), pb = parseFloat(getComputedStyle(e).paddingBottom) || 0;
+    let want = Math.max(floor, Math.floor(h - over)); const top = oy(e), pb = parseFloat(getComputedStyle(e).paddingBottom) || 0;
     const ends = [...e.children].filter(shown).map((c) => oy(c) + c.offsetHeight - top).filter((b) => b + pb <= want);
-    if (ends.length) want = Math.max(least, Math.ceil(Math.max(...ends) + pb));
+    if (ends.length) want = Math.max(floor, Math.ceil(Math.max(...ends) + pb));
     e.style.maxHeight = want + "px"; e.classList.add("fitscroll");
   }
 }
@@ -11049,6 +11061,7 @@ const makeW3D = (host, box) => {
       if (/^(T_|H_)/.test(o.name)) nodes[o.name] = o;
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false; // (a person walks out of the box measured at rest: culled by it, they vanished; the owner, 2026-11-28)
       let cl = null; for (let x = o; x && !cl; x = x.parent) cl = x.userData && x.userData.clip;
       if (cl) { const ms = [].concat(o.material).map((m) => { m = m.clone(); m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(cl[0], cl[1], cl[2]), cl[3])]; m.clipShadows = true; m.side = THREE.DoubleSide; return m; }); o.material = ms.length === 1 ? ms[0] : ms; }
     });
@@ -12695,7 +12708,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.85","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261128T203946","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.85","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261128T224956","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
