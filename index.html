@@ -9740,6 +9740,8 @@ document.addEventListener("pointerdown", (e) => { for (const d of document.query
 let fitFocus = null;
 { let ft = 0; const PART = ".ros, .turns, .text > .controls, .morectl[open] > .controls";
   const set = (e) => { clearTimeout(ft); ft = setTimeout(() => { if (fitFocus === e) return; fitFocus = e; try { fitColumn(slides[cur]); } catch (x) {} }, 250); };
+  // (More controls, as it opens, is the part the reader is at, wherever the pointer rests)
+  document.addEventListener("toggle", (ev) => { const d = ev.target; if (d && d.matches && d.matches("details.morectl") && d.open) { clearTimeout(ft); fitFocus = d.querySelector(":scope > .controls"); } }, true);
   document.addEventListener("pointerover", (ev) => { const p = ev.target && ev.target.closest ? ev.target.closest(PART) : null; const col = ev.target && ev.target.closest ? ev.target.closest(".slide > .text, .only > .text") : null; if (p) set(p); else if (!col) set(null); }, true); }
 function fitColumn(s) {
   const t = s && s.querySelector(":scope > .text, .only:not([hidden]) > .text"); if (!t || !t.getClientRects().length) return;
@@ -9759,20 +9761,35 @@ function fitColumn(s) {
   // from, at least 220 px; the owner, 2026-11-28: “when enter more controls part, window seems too small, hard to select”)
   // (the part under the pointer is not cut: a reader works one part at a time, so the one they rest on opens whole and
   // the others give way; the owner, 2026-11-28: “可以鼠标hover的时候拉长？因为人不可能同时控制俩panel吧”)
-  const fits = [".ros", ".turns", ":scope > .controls", ".morectl[open] > .controls"].flatMap((q) => [...t.querySelectorAll(q)]).filter(shown);
-  for (const e of fits) { e.style.maxHeight = ""; e.classList.remove("fitscroll"); }
-  if (fitFocus && fits.includes(fitFocus)) fits.splice(fits.indexOf(fitFocus), 1);
-  for (const least of [96, 56]) for (const e of fits) {
-    const over = flow() - limit; if (over <= 0) return;
-    const floor = e.matches(".morectl > .controls") ? Math.max(least, 220) : least;
+  // (the readouts are never cut: they stay whole and in sight; the part under the pointer is cut last, only as far as the
+  // column must, so it never runs over what lies under the column; the owner, 2026-11-29: “放的太大了，把下面的搞重叠了，甚至
+  // 折叠了，这些常驻的是一定不能折叠”)
+  const fits = [".turns", ":scope > .controls", ".morectl[open] > .controls"].flatMap((q) => [...t.querySelectorAll(q)]).filter(shown);
+  const was = new Map(fits.map((e) => [e, e.offsetHeight]));
+  for (const e of fits) { e.style.transition = "none"; e.style.maxHeight = ""; e.classList.remove("fitscroll"); }
+  const focus = fitFocus && fits.includes(fitFocus) ? fitFocus : null, others = fits.filter((e) => e !== focus);
+  const cut = (list, least) => { for (const e of list) {
+    const over = flow() - limit; if (over <= 0) return true;
+    const floor = least; // (the part rested on opens, the other gives way to a few lines: the owner, 2026-11-29: “两个一个展开一个缩小，加起来不超过这个高度”)
     const h = e.offsetHeight; if (h <= floor) continue;
     // (cut between its rows, never through one: a row's letters are whole or scrolled away; a paper's review, “tails cut”)
     let want = Math.max(floor, Math.floor(h - over)); const top = oy(e), pb = parseFloat(getComputedStyle(e).paddingBottom) || 0;
     const ends = [...e.children].filter(shown).map((c) => oy(c) + c.offsetHeight - top).filter((b) => b + pb <= want);
     if (ends.length) want = Math.max(floor, Math.ceil(Math.max(...ends) + pb));
     e.style.maxHeight = want + "px"; e.classList.add("fitscroll");
+  } return flow() - limit <= 0; };
+  cut(others, 96) || cut(others, 56) || (focus && (cut([focus], 96) || cut([focus], 56)));
+  // (a part that grows or gives way slides there, never jumps: the owner, 2026-11-29: “没有动画很生硬”)
+  for (const e of fits) {
+    const to = e.style.maxHeight ? parseFloat(e.style.maxHeight) : e.scrollHeight, from = was.get(e);
+    if (!from || Math.abs(to - from) < 3 || fitBusyAnim) { e.style.transition = ""; continue; }
+    const keep = e.style.maxHeight; e.style.maxHeight = from + "px"; void e.offsetHeight;
+    e.style.transition = "max-height .28s ease"; e.style.maxHeight = to + "px";
+    if (!keep) e.style.overflowY = "hidden";
+    clearTimeout(e._fitT); e._fitT = setTimeout(() => { e.style.transition = ""; if (!keep) { e.style.maxHeight = ""; e.style.overflowY = ""; } }, 320);
   }
 }
+let fitBusyAnim = false; // (the kit's own checks: no slide, the fit at once)
 // fitted again only when what decides the fit has changed: the page, its step, the content heights of the column's parts
 // (scrollHeight: read, never written, so a frame with nothing new costs no layout), its folds opened, its status line
 let fitSig = "";
@@ -9791,7 +9808,7 @@ function fitIfChanged(s) {
   document.addEventListener("toggle", now, true); document.addEventListener("click", later, true); addEventListener("resize", later);
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!busy) later(); }); for (const t of document.querySelectorAll(".slide .text")) ro.observe(t); }
   addEventListener("hashchange", later); setInterval(fit, 1500);
-  if (window.__sw) window.__sw.fit = () => fitColumn(slides[cur]); } // (the checks: tools/rules.mjs, crowd; never made in a reader's browser)
+  if (window.__sw) window.__sw.fit = () => { fitBusyAnim = true; try { fitColumn(slides[cur]); } finally { fitBusyAnim = false; } }; } // (the checks: tools/rules.mjs, crowd; never made in a reader's browser)
 function guideRing(s) {
   // (an exploration's steps of the reader's: turnNow, below; on a page of tabs, the list of the tab shown)
   const gs = [...s.querySelectorAll(".guide, .turns")], g = gs.find((x) => x.getClientRects().length) || gs[0]; if (!g) return;
@@ -12708,7 +12725,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.87","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261129T005952","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.88","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261129T022507","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
@@ -13498,7 +13515,8 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
 const AUTHOR_CERT = null;
 // out of the study, every reader sees every place of the authors' scores, N/A where they gave none yet (the owner,
 // 2026-11-22: “非study模式把打分所有相关的都放上去，没分就先写NA，但是都要显示，包括simulation里面”)
-const auCert = () => (s2sStudy() || (typeof navigator !== "undefined" && navigator.webdriver && !/[?&](author|marks)=1(&|$)/.test(location.search)) ? null : /* (not in the kit's own browsers: its stills stay as they were) */ AUTHOR_CERT && AUTHOR_CERT.scores ? AUTHOR_CERT : { scores: {}, none: true });
+// (in the study too, where the authors have scored: the owner, 2026-11-29: “在正式版上记得加上分数。use study版本也要加”)
+const auCert = () => ((s2sStudy() && !(AUTHOR_CERT && AUTHOR_CERT.scores)) || (typeof navigator !== "undefined" && navigator.webdriver && !/[?&](author|marks)=1(&|$)/.test(location.search)) ? null : /* (not in the kit's own browsers: its stills stay as they were) */ AUTHOR_CERT && AUTHOR_CERT.scores ? AUTHOR_CERT : { scores: {}, none: true });
 let AU_REVIEW = null; // (then) → the author's scores looked over at the end, when they are on and not sent yet (js/survey.js calls it)
 let AU_BLOCKS = () => false; // the author's scores of this page still wanted: → waits for them (js/survey.js asks its questions after)
 const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.documentElement).getPropertyValue("--font").trim()) || "system-ui, sans-serif"; // the page's own face (css/deck.css), on the medal too
