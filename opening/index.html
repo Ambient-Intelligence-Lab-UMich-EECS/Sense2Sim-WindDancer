@@ -287,9 +287,10 @@ window.S2S_PRELOAD = ["../library/OBJ-jbl_lsr308.txt","../library/A06.txt","../l
   try { sessionStorage.setItem("s2s-opening", study ? "study" : "plain"); } catch (e) {} // (the simulator opens here once a visit: js/feedback.js, opening)
   // the way in: the simulator, with the same address's settings (?study=1)
   document.addEventListener("DOMContentLoaded", function () { [].forEach.call(document.querySelectorAll("[data-in]"), function (a) { a.href = "../" + q + "#who"; }); });
-  // the authors' check: only where they gave scores, and never in the user study (no scores for its readers)
+  // the authors' check: out of the study always; in the study too where the authors have scored (the owner, 2026-11-29:
+  // “在正式版上记得加上分数。use study版本也要加”)
   // (out of the study it is always shown, N/A where they gave none yet: the owner, 2026-11-22: “非study模式把打分所有相关的都放上去，没分就先写NA”)
-  var P = window.S2S_PAPER; if (P) P.scored = !study;
+  var P = window.S2S_PAPER; if (P) P.scored = !study || !!P.scores;
   if (P && !study && !P.scores) document.addEventListener("DOMContentLoaded", function () {
     var h = document.querySelector("#cap-badge h2"), e = document.querySelector("#cap-badge .badgeeye"), t = document.querySelector("#cap-badge > p:last-of-type");
     if (e) e.textContent = "To be checked by the paper's authors"; if (h) h.textContent = "Its authors will go through it, page by page";
