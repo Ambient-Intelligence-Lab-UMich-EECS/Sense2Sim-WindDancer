@@ -12801,7 +12801,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.93","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261201T215150","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.94","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261202T041712","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
@@ -14360,7 +14360,10 @@ const SURVEY = [
   // a part left by any way on (the bar, the table of contents, a skip: not → alone) asks its set first (the owner,
   // 2026-11-22: “有用户有时候会碰到section结束的时候问卷没有跳出来的情况”)
   const leaving = (i) => { const p = partOf(slides[cur]); if ((p !== "intro" && p !== "sim") || !want(p)) return ""; return i > lastOf(p === "intro" ? "1" : "2") ? p : ""; };
-  go = function (i, s) { if (!open && i !== cur) { const k = leaving(i); if (k) return ask(k, () => go(i, s)); } go1(i, s); visited.add(slides[cur].id); const p = partOf(slides[cur]); if (p) seen.add(p); setTimeout(atTable, 700); clearTimeout(lastT); if (cur === slides.length - 1) lastT = setTimeout(() => { if (cur === slides.length - 1 && !open) chain(finalKeys(), wrapUp); }, 3000); };
+  go = function (i, s) { if (!open && i !== cur) { const k = leaving(i); if (k) return ask(k, () => go(i, s)); } go1(i, s); visited.add(slides[cur].id); const p = partOf(slides[cur]); if (p) seen.add(p); setTimeout(atTable, 700); clearTimeout(lastT);
+    // “No, end here” already showed the review before continuing to the final page.
+    if (!ending && cur === slides.length - 1) lastT = setTimeout(() => { if (cur === slides.length - 1 && !open) chain(finalKeys(), wrapUp); }, 3000);
+  };
   { const p = partOf(slides[cur]); if (p) seen.add(p); }
 })();
 </script>
