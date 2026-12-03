@@ -1153,7 +1153,7 @@ body.nobar #dots { opacity: 0; pointer-events: none; }
 /* a Universe page of one view: what the view shows is what the page is for, said large under the title (the user, 2026-11-15 23:03Z) */
 :is(#exp-kg, #exp-kg2) .uvtext.one .uvwhy:not([hidden]) { display: grid; gap: 12px; font-size: 25px; line-height: 1.36; }
 :is(#exp-kg, #exp-kg2) .uvtext.one .uvwhy b { font: 800 40px/1.12 var(--font); letter-spacing: -0.01em; color: var(--uv-me); text-wrap: balance; }
-:is(#exp-kg, #exp-kg2) .uvcard { display: grid; gap: 8px; padding: 18px 22px 20px; border-radius: 18px; border: 1.5px solid var(--uv-line); background: var(--uv-glass); backdrop-filter: blur(12px); box-shadow: 0 20px 60px var(--uv-shadow); }
+:is(#exp-kg, #exp-kg2) .uvcard { display: grid; gap: 8px; padding: 18px 22px 20px; border-radius: 18px; border: 1.5px solid var(--uv-line); background: var(--uv-glass); backdrop-filter: blur(12px); box-shadow: 0 20px 60px var(--uv-shadow); will-change: transform; } /* (its own layer, always: drawn over the Universe's moving canvas with its backdrop blurred, the card was a layer of its own on one load and not on the next, and a label at a half pixel came out a row apart: alpha.96) */
 :is(#exp-kg, #exp-kg2) .uvcard .k { font: 600 17px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--uv-me); }
 :is(#exp-kg, #exp-kg2) .uvcard .n { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 4px; }
 :is(#exp-kg, #exp-kg2) .uvcard .n b { font: 800 30px/1.12 var(--font); color: var(--uv-ink); }
@@ -1473,6 +1473,10 @@ h1, h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
 .turns .yt, .tabs .yt { display: inline-block; margin-right: 4px; padding: 3px 10px 4px; border-radius: 999px; background: var(--act); color: var(--bg); font: 700 17px/1.2 var(--font); vertical-align: .12em; white-space: nowrap; }
 .turns li:not(.now) .yt { display: none; }
 .slide .text .later { display: none !important; }
+/* the readouts before the first step: shown, dimmed, still read (alpha.95, AmI 2026-12-02); full once a step is done */
+.slide .text .ros, .slide .text .ros .ro b { transition: color .3s ease, border-color .3s ease; }
+.slide .text .ros.pre { border-style: dashed; }
+.slide .text .ros.pre .ro b { color: var(--ink-2); } /* (dimmed by its colour, not its opacity: the text keeps its contrast) */
 .allctl { align-self: flex-start; margin: -4px 0 16px 50px; padding: 2px 0; border: 0; background: none; font: 500 16px/1.2 var(--font); color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .allctl:is(:hover, :focus-visible) { color: var(--act); outline: none; }
 .allctl.again { margin-top: -12px; } /* “Start again”, under “Show all controls”, kept in sight when that hides */
@@ -2262,7 +2266,7 @@ a.ppill.kb:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--mea
         <label class="slider"><span>Memory φ1</span><input type="range" data-ctl="phi1" min="0" max="0.98" step="0.02" value="0.32"><output data-val="phi1" data-fmt="{v}">0.32</output></label>
       </div>
       <div class="ros">
-        <div class="ro est"><span>Range error, one object <i class="pdot sim" role="img" title="simulated by the model" aria-label="simulated"></i> <i class="ppill" title="measured by the authors">paper 0.066 m</i></span><b data-ro="err2">&ndash;</b></div>
+        <div class="ro est"><span>Range error, one object <i class="pdot sim" role="img" title="simulated by the model" aria-label="simulated"></i> <i class="ppill" title="measured by the authors">paper 6.6 cm</i></span><b data-ro="err2">&ndash;</b></div>
       </div>
       <p class="result"><b>What you saw</b> <span class="more"><span data-ro="saw2"></span><button type="button" class="tip" aria-label="More">i</button><span class="tipbox" role="tooltip">The paper's Fig.&nbsp;10 set-up is taken as one still object at 1.2&nbsp;m, as loud as the target (assumed). Its 0.066&nbsp;m is at σ&nbsp;0.04&nbsp;m/s, φ1&nbsp;0.</span></span><span class="rq"><span class="rqt"><span class="pq" data-src="§6">higher σ and lower φ 1 lead to more irregular turbulence</span></span> <span class="pq pcite" data-src="§6" data-pq="higher σ and lower φ 1 lead to more irregular turbulence"></span></span></p>
     </div>
@@ -6629,8 +6633,8 @@ const SIM_MODEL = {
 };
 
 // ---------------------------------------------------------------- the readouts (each a window of the run, held while the check holds the subject)
-const cmOf = (v) => (v == null || !Number.isFinite(v) ? "&ndash;" : `${(v * 100).toFixed(1)} cm`);
-const mmOf = (v) => (v == null || !Number.isFinite(v) ? "&ndash;" : `${(v * 1000).toFixed(1)} mm`);
+const cmOf = (v) => (v == null || !Number.isFinite(v) ? "–" : `${(v * 100).toFixed(1)} cm`);
+const mmOf = (v) => (v == null || !Number.isFinite(v) ? "–" : `${(v * 1000).toFixed(1)} mm`);
 const meanOf2 = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const finite = (a) => a.filter((v) => v != null && Number.isFinite(v));
 const sinceOf = (st, win) => { const s = st.sim, t0 = st.extra && st.extra.since != null ? st.extra.since : -1; return windowRecs(s, win).filter((r) => r.t > t0); };
@@ -6638,7 +6642,7 @@ const held = (st, make) => heldWhileStill((st.extra ||= {}), "ro", !subjectHeld(
 // the coarse error and the share of chirps whose peak is not in the board's bin (more than 3/4 of a bin off)
 function coarseRo(st, masked) {
   const recs = sinceOf(st, 4);
-  if (recs.length < 5) return { err: "&ndash;", misdet: "&ndash;" };
+  if (recs.length < 5) return { err: "–", misdet: "–" };
   const e = finite(recs.map((r) => (masked ? r.err ?? r.errRaw : r.errRaw ?? r.err))).map(Math.abs);
   const m = meanOf2(e), bad = e.filter((x) => x > 0.75 * binLenOf()).length / Math.max(1, e.length);
   return { err: cmOf(m), misdet: `${Math.round(bad * 100)} %`, _bad: m > 0.05 };
@@ -6648,7 +6652,7 @@ function detRo(st, masked) {
   const recs = windowRecs(st.sim, 1.5), n = new Map();
   for (const r of recs) { const v = masked ? r.det ?? r.detRaw : r.detRaw ?? r.det; if (Number.isFinite(v)) { const k = v.toFixed(2); n.set(k, (n.get(k) || 0) + 1); } }
   let best = null, c = 0; for (const [k, m] of n) if (m > c) { best = k; c = m; }
-  return best == null ? "&ndash;" : `${best} m`;
+  return best == null ? "–" : `${best} m`;
 }
 // the fine error as the authors' code measures it (fine_grained_eval.m): per cycle of the board's move, the
 // reading's peak-to-peak against the true one; mean over the last 4 s; and that over the move's size (§7.2)
@@ -6673,16 +6677,16 @@ function p2pErr(recs, est, truth = (r) => r.dispTrue, fT = 2) {
 function statRo(st, useVmd) {
   const S = st.sim.run.stats ? st.sim.run.stats() : null, ok = (v) => v != null && Number.isFinite(v);
   const raw = S ? S.normErr : null, v = S ? S.normErrVmd : null;
-  if (!ok(raw)) return { norm: "&ndash;" };
+  if (!ok(raw)) return { norm: "–" };
   if (!useVmd || !ok(v)) return { norm: `${raw.toFixed(1)} %`, _bad: raw > 10 };
   return { norm: `${raw.toFixed(1)} → ${v.toFixed(1)} %`, _bad: v >= raw }; // (marked where VMD did not help)
 }
 function fineRo(st, useVmd, win = 8) {
   const recs = sinceOf(st, win);
-  if (recs.length < 10) return { fine: "&ndash;", norm: "&ndash;" };
+  if (recs.length < 10) return { fine: "–", norm: "–" };
   const fT = st.sim.cfg.fT || WDV("fT", 2);
   const e = useVmd ? p2pErr(recs, (r) => r.trackV, (r) => r.dispTrueVmd, fT) : p2pErr(recs, (r) => r.track ?? r.disp, undefined, fT);
-  if (e == null) return { fine: "&ndash;", norm: "&ndash;" };
+  if (e == null) return { fine: "–", norm: "–" };
   const n = (e / WDV("disp", 0.01)) * 100;
   return { fine: mmOf(e), norm: `${n.toFixed(1)} %`, _bad: n > 10 };
 }
@@ -6989,7 +6993,7 @@ Object.assign(PAGES, {
       if (step === 3) S.links.push({ p: reflPoint(REFL_TWO[0]), to: "rangemap", col: "interf", x: 0.55 });
     },
     status: () => (WIND.see ? "Fan on" : "Still air: no fan"),
-    ro: roOf("see", (st) => { const s = st.sim, r = lastRec(s); return { c: Number.isFinite(r.c) ? `${steadyMean(s, "c", r.c, 1).toFixed(2)} m/s` : "&ndash;", err: coarseRo(st, false).err }; }),
+    ro: roOf("see", (st) => { const s = st.sim, r = lastRec(s); return { c: Number.isFinite(r.c) ? `${steadyMean(s, "c", r.c, 1).toFixed(2)} m/s` : "–", err: coarseRo(st, false).err }; }),
     panel: { rangemap: (g, ctx, w, h) => drawRangeMap(g, ctx, w, h), speed: SPEED },
     lights: { main: "rangemap", by: { drag: ["rangemap", "err"] } },
   },
@@ -7081,7 +7085,7 @@ defineSim("use", {
   make: (c) => ({ air: fanKind(c.fan), fanDist: 1.5, specThresh: !!c.specThresh, reflectors: USE_REFL.map(({ d, db }) => ({ d, db })), maxRecs: 600 }),
 });
 const useOn = () => !!SIMS.use.ctl.specThresh;
-const useCm = (v) => (v == null || !Number.isFinite(v) ? "&ndash;" : `${(v * 100).toFixed(1)} cm`);
+const useCm = (v) => (v == null || !Number.isFinite(v) ? "–" : `${(v * 100).toFixed(1)} cm`);
 PAGES.use = {
   lights: { main: "map", by: { drag: [null, "err"] } },
   drag: "line",
@@ -7131,7 +7135,7 @@ function useRo(s) {
     // standard deviation): it follows the fan at once, before the error has had time to
     const cs = windowRecs(s, 2).map((r) => r.c).filter(Number.isFinite), mc = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0;
     const jump = cs.length > 1 ? Math.sqrt(cs.reduce((a, b) => a + (b - mc) ** 2, 0) / cs.length) : null;
-    return { err: useCm(err), det: best == null ? "&ndash;" : `${best} m`, dc: jump == null ? "&ndash;" : `${jump.toFixed(3)} m/s`, _bad: err != null && err > 0.05 };
+    return { err: useCm(err), det: best == null ? "–" : `${best} m`, dc: jump == null ? "–" : `${jump.toFixed(3)} m/s`, _bad: err != null && err > 0.05 };
 }
 // The window: the subtracted range map (Eq. 6's |M′|, the paper's Fig. 3 and Fig. 9 look) over the last 6 s,
 // time across, range up; the board's true range dashed; the range found each chirp a dot; with thresholding
@@ -8427,6 +8431,7 @@ function defineLayout(id, cfg) {
   // a button: one of the paper's layouts put back
   st.act = (a) => { const name = a.startsWith("layout:") && a.slice(7); if (name && cfg.layouts[name]) { st.use(name); if (cfg.onLayout) cfg.onLayout(name); } };
   st.ctl = { ...(cfg.ctl || {}) }; st.use(names[0]);
+  st.ctl0 = { ...st.ctl }; // (what “Start again” puts back, js/sim-ui.js, with the first layout)
   LAYOUTS[id] = st; SIMS[id] = st;
   layoutPointer(st);
   return st;
@@ -8619,17 +8624,24 @@ function CX_define(id, cfg) {
     if (freshPage(id)) { st.ctl = { ...st.ctl0 }; st.rest = cfg.rest.slice(); st.dragged = false; st.drag = null; }
     st.sim = CX_live(cfg.chainCfg(st)); st.tau = 0; st.pos = st.rest.slice(); st.extra = {};
     if (cfg.onReset) cfg.onReset(st);
-    st.sim.warm(st.rest.slice());
+    st.sim.warm(st.rest.slice()); CX_prePlay(st, st.rest);
   };
-  st.again = () => { st.sim = CX_live(cfg.chainCfg(st)); st.extra = {}; st.sim.warm(st.pos.slice()); };
+  st.again = () => { st.sim = CX_live(cfg.chainCfg(st)); st.extra = {}; st.sim.warm(st.pos.slice()); CX_prePlay(st, st.pos); };
   return st;
 }
+// A live run hears its windows' seconds at once (AmI's think-aloud, 2026-12-01, exp-general: “only show starting all the
+// time, no any reading shown”): on opening the page, and on each new run a control starts, the chain runs CX_PRE s of
+// chirps with the target where it is, so the chirp-by-chirp windows (win 8 s) are full in the first frame, on any machine
+// (a slow frame moves the deck's time 0.1 s at most, js/loop.js, so a slow machine took many seconds to fill them)
+const CX_PRE = 8;
+function CX_prePlay(st, at) { st.sim.step(CX_PRE, at.slice()); }
 // offline numbers, each made once per key and kept (a few hundred chirps of the chain: tens of ms)
 const CX_cache = new Map();
 function CX_once(key, make) { if (!CX_cache.has(key)) { if (CX_cache.size > 400) CX_cache.delete(CX_cache.keys().next().value); CX_cache.set(key, make()); } return CX_cache.get(key); }
 const CX_cm = (m) => (m == null || !Number.isFinite(m) ? "–" : `${(100 * m).toFixed(1)} cm`);
 const CX_pc = (v) => (v == null || !Number.isFinite(v) ? "–" : `${v.toFixed(1)} %`);
 const CX_round = (v, s) => Math.round(v / s) * s;
+const abNum = (v) => (v == null || !Number.isFinite(v) ? "–" : v < 10 ? v.toFixed(1) : v.toFixed(0)); // a bar's value, as its label says it
 // the scene: the speaker & mic, the target at its range moving by its offset, the reflectors, the fan
 function CX_scene(S, st, { refl = [], fan = { kind: "bladeless", dist: 1.5 }, wind = 0.8, extra, cueAt = [0, -60] } = {}) {
   const r = st.sim && lastRec(st.sim), d = CX_dOf(st.pos);
@@ -8713,14 +8725,15 @@ PAGES["exp-ablation"] = {
     // units (range error in cm, tracking error in %), so each pair's name and unit stands under it, and each bar
     // says only "off" or "on" (the long labels ran together in a 420 px window)
     bars: {
-      kind: "bars", range: (P) => [0, P.top], dp: 0, box: [64, 48, 22, 112], labels: { dy: 28, size: 18 },
+      kind: "bars", range: (P) => [0, P.top], dp: 0, box: [64, 48, 22, 112], labels: { dy: 28, size: 17 },
       notes: [{ text: "range error, cm", y: 46, size: 16, col: "ink-2" }, { text: "tracking error, %", y: 46, size: 16, col: "ink-2", align: "right" }],
       ready: (st) => { if (!st || !st.sim) return null; const n = abNow(st), co = abCoarse(CX_dOf(st.rest), st.ctl.thr), fi = abFine(CX_dOf(st.rest), st.ctl.imfs); const v = [100 * co.rangeErrRaw, 100 * co.rangeErr, fi.raw, fi.vmd]; return { v, n, c: st.ctl, top: Math.max(10, ...v) * 1.15 }; },
+      // each bar says its value under it (AmI's think-aloud, 2026-12-01: “no reading”): cm under the first pair, % under the second
       bars: (st, P) => [
-        { v: P.v[0], fill: !P.c.specThresh ? "interf" : ["interf", 0.35], label: "off" },
-        { v: P.v[1], fill: P.c.specThresh ? "accent" : ["accent", 0.35], label: "on" },
-        { v: P.v[2], fill: !P.c.vmd ? "interf" : ["interf", 0.35], label: "off" },
-        { v: P.v[3], fill: P.c.vmd ? "accent" : ["accent", 0.35], label: "on" },
+        { v: P.v[0], fill: !P.c.specThresh ? "interf" : ["interf", 0.35], label: `off ${abNum(P.v[0])}` },
+        { v: P.v[1], fill: P.c.specThresh ? "accent" : ["accent", 0.35], label: `on ${abNum(P.v[1])}` },
+        { v: P.v[2], fill: !P.c.vmd ? "interf" : ["interf", 0.35], label: `off ${abNum(P.v[2])}` },
+        { v: P.v[3], fill: P.c.vmd ? "accent" : ["accent", 0.35], label: `on ${abNum(P.v[3])}` },
       ],
       lines: (st, P) => [{ v: 3.6, col: "ink-3", dash: [6, 4], over: 2 }, { v: 6.6, col: "ink-3", dash: [6, 4] }],
       // the paper and ours told apart (the owner's walk-throughs, 2026-11-28): the dashed lines are the paper's, the bars ours
@@ -8853,6 +8866,8 @@ function phCurve(sigma) {
   }
   return out;
 }
+// the speed of sound now: the live run's mean over its last second
+function phSpeedNow(st) { const s = st && st.sim; if (!s || !s.recs.length) return null; const v = windowRecs(s, 1).map((r) => r.c).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
 // Fig. 18's three traces side by side: the model's speed of sound for 100 s next to a fan, a heater and a humidifier,
 // on one scale, so only the fan's jumps from chirp to chirp show (the heater drifts slowly, the humidifier is flat).
 // Fan: the AR set of the fan picked now (the bladeless one at 1.5 m, 50 ms chirps, if the fan is off); heater: Fig. 18's
@@ -8924,7 +8939,9 @@ PAGES["exp-physics"] = {
     // the speed of sound chirp by chirp in the air the tab sets
     speed: {
       kind: "series", win: 8, dp: 2, span: 0.2, wait: "starting…",
-      lines: [{ v: (s, r) => r.c, col: "accent", w: 3, name: "speed of sound, m/s" }],
+      // the speed now in the legend (AmI's think-aloud, 2026-12-01: “no reading”): the mean of the last second, so it
+      // moves by its last digit at most
+      lines: [{ v: (s, r) => r.c, col: "accent", w: 3, name: (st) => { const c = phSpeedNow(st); return c == null ? "speed of sound, m/s" : `speed of sound now ${c.toFixed(2)} m/s`; } }],
     },
     // Fig. 18: the fan, the heater and the humidifier side by side (the comfort device tab)
     fig18: drawFig18,
@@ -8991,8 +9008,8 @@ function arrStep(L) {
 }
 // the boxes in the board's range bin (within half a bin of its range)
 const arrSameBin = (L) => (L.reflectors || []).filter((p) => Math.abs(arrRange(L, p) - arrRange(L, [ARR.tx, 0])) < arrBinLen(L) / 2).length;
-const arrCm = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)} cm` : "&ndash;");
-const arrMm = (v) => (Number.isFinite(v) ? `${(v * 1000).toFixed(1)} mm` : "&ndash;");
+const arrCm = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)} cm` : "–");
+const arrMm = (v) => (Number.isFinite(v) ? `${(v * 1000).toFixed(1)} mm` : "–");
 PAGES["exp-array"] = {
   update(S) { S.show3d = 0; arrStep(layoutOf("exp-array")); },
   status() { return ARR.done ? `${ARR_RUN_S} s of chirps run on this set-up` : ARR.err ? "the chain did not run" : "running the chirps…"; },
@@ -9088,6 +9105,16 @@ defineSim("exp-related", {
   onChange: (st, name) => { if (name !== "auto") st.tried = true; if (name === "disp") st.again(); },
   auto: () => [0, 0, 0],
 });
+// The run hears REL_PRE s of the board's move at once (AmI's think-aloud, 2026-12-01, exp-related: “nothing”): on opening
+// the page and on each new run, so the three ways' lines (the VMD's first window is 64 chirps of 150 ms, 9.6 s, read
+// VMD_LAG chirps late, physics/chain.js) and their errors are there in the first frame, not after 15 s or more
+const REL_PRE = 20;
+// the errors' window: the last 18 s of the move (about 13 of its cycles at 0.729 Hz), so one cycle more or less moves
+// them little (the 20 s heard at once fill it)
+const REL_ERR_WIN = 18;
+{ const st = SIMS["exp-related"], reset0 = st.reset, again0 = st.again;
+  st.reset = () => { reset0(); st.sim.step(REL_PRE, st.pos.slice()); };
+  st.again = (...a) => { again0(...a); st.sim.step(REL_PRE, st.pos.slice()); }; }
 // LEVD on one component (I or Q) of one tone (LLAP Algorithm 1, read as above)
 function relLevd(S0) {
   let S = S0, p2 = null, p1 = null, last = null, emax = null, emin = null;
@@ -9154,7 +9181,7 @@ function relP2p(recs, val, truth = (r) => r.dTrue) {
 const REL_WAYS = [["fmcw", "FMCW (raw)", (r) => r.disp, "interf", (r) => r.dTrue], ["vmd", "FMCW with VMD", (r) => r.dispVmd, "accent", (r) => r.dispTrueVmd ?? r.dTrue], ["llap", "LLAP's CW phase", (r) => r.llap, "second", (r) => r.dTrue]];
 const relErrs = (st) => {
   const s = st.sim; if (!s) return null; relatedUpdate(s);
-  const recs = windowRecs(s, 6), disp = Number(st.ctl.disp) / 100; if (recs.length < 20) return null;
+  const recs = windowRecs(s, REL_ERR_WIN), disp = Number(st.ctl.disp) / 100; if (recs.length < 20) return null;
   const out = {}; for (const [k, , f, , tr] of REL_WAYS) { const e = relP2p(recs, f, tr); out[k] = e == null ? null : (e / disp) * 100; } return out;
 };
 // the view that holds a set of scene points (cm), framed at (sx, sy) of the stage (as evidence/real.js, realView)
@@ -9193,10 +9220,13 @@ PAGES["exp-related"] = {
   status: () => { const st = SIMS["exp-related"]; return st.sim && st.sim.calibrating && st.sim.calibrating() ? "Calibrating" : "Live"; },
   ro() {
     const st = SIMS["exp-related"], s = st.sim; if (!s || !s.recs.length) return {};
-    // the errors are over the last 6 s of the move; held as last read while the reader drags the board
+    // the errors are over the last REL_ERR_WIN s of the move; held as last read while the reader drags the board
     const moving = !st.drag, E = heldWhileStill(s, "errs", moving, () => relErrs(st)) || {};
-    const pc = (v) => (v == null ? "&ndash;" : `${v.toFixed(v < 10 ? 1 : 0)} %`);
-    const out = { fmcw: pc(E.fmcw), vmd: pc(E.vmd), llap: pc(E.llap) };
+    const pc = (v) => (v == null ? "–" : `${v.toFixed(v < 10 ? 1 : 0)} %`);
+    // (each error shown as its mean over the last 6 s of the run: steady to its last digit while nothing changes; the
+    // kit's check, still, found LLAP's moving 9 to 18 % in 2 s once the readouts showed from arrival, alpha.95)
+    const sm = (k) => (E[k] == null ? null : steadyMean(s, "rel-" + k, E[k], 6));
+    const out = { fmcw: pc(sm("fmcw")), vmd: pc(sm("vmd")), llap: pc(sm("llap")) };
     if (st.tried && E.fmcw != null && E.vmd != null && E.llap != null) {
       const by = REL_WAYS.map(([k, name]) => [name, E[k]]).sort((a, b) => a[1] - b[1]);
       out.saw = `${FAN_SAYS[st.ctl.fan] || ""}, ${by[0][0]} reads the move best (${by[0][1].toFixed(1)} %); ${by[2][0]} worst (${by[2][1].toFixed(1)} %).`;
@@ -9843,6 +9873,10 @@ function fitColumn(s) {
   const fits = [".turns", ":scope > .controls", ".morectl[open] > .controls"].flatMap((q) => [...t.querySelectorAll(q)]).filter(shown);
   const was = new Map(fits.map((e) => [e, e.offsetHeight]));
   for (const e of fits) { e.style.transition = "none"; e.style.maxHeight = ""; e.classList.remove("fitscroll"); }
+  // each part's own height, uncut: its box, not its scrollHeight (alpha.95: a step's hover help, hidden and absolute, hangs
+  // under the list by its height and is in its scrollHeight; alpha.94 slid the list to that height, cleared it, and the box
+  // fell back, twice a second, on a page of tabs)
+  const whole = new Map(fits.map((e) => [e, e.offsetHeight]));
   const focus = fitFocus && fits.includes(fitFocus) ? fitFocus : null, others = fits.filter((e) => e !== focus);
   const cut = (list, least) => { for (const e of list) {
     const over = flow() - limit; if (over <= 0) return true;
@@ -9857,28 +9891,42 @@ function fitColumn(s) {
   cut(others, 96) || cut(others, 56) || (focus && (cut([focus], 96) || cut([focus], 56)));
   // (a part that grows or gives way slides there, never jumps: the owner, 2026-11-29: “没有动画很生硬”)
   for (const e of fits) {
-    const to = e.style.maxHeight ? parseFloat(e.style.maxHeight) : e.scrollHeight, from = was.get(e);
+    const to = e.style.maxHeight ? parseFloat(e.style.maxHeight) : whole.get(e), from = was.get(e);
     if (!from || Math.abs(to - from) < 3 || fitBusyAnim) { e.style.transition = ""; continue; }
     const keep = e.style.maxHeight; e.style.maxHeight = from + "px"; void e.offsetHeight;
     e.style.transition = "max-height .28s ease"; e.style.maxHeight = to + "px";
     if (!keep) e.style.overflowY = "hidden";
-    clearTimeout(e._fitT); e._fitT = setTimeout(() => { e.style.transition = ""; if (!keep) { e.style.maxHeight = ""; e.style.overflowY = ""; } }, 320);
+    clearTimeout(e._fitT); e._fitT = setTimeout(() => { e._fitT = 0; e.style.transition = ""; if (!keep) { e.style.maxHeight = ""; e.style.overflowY = ""; } }, 320);
   }
 }
 let fitBusyAnim = false; // (the kit's own checks: no slide, the fit at once)
-// fitted again only when what decides the fit has changed: the page, its step, the content heights of the column's parts
-// (scrollHeight: read, never written, so a frame with nothing new costs no layout), its folds opened, its status line
+// A fit's slide still running (its max-height easing, above): the column is not fitted again until it ends, so a fit never
+// starts its own slide again (AmI's think-aloud, 2026-12-01, a paper's Real-to-Simulation Gap and Generalization study: “the window will adjust
+// the height by itself all the time without any interact or input”; each frame's signature read the heights the slide was
+// changing, each new fit started the slide again, and the steps' box moved for as long as the page was open)
+const fitMoving = (s) => !!s && [...s.querySelectorAll(".turns, .controls")].some((e) => e._fitT);
+// fitted again only when what decides the fit has changed: the page, its step, the heights of the column's parts (read,
+// never written, so a frame with nothing new costs no layout), its folds opened, its status line. The heights are boxes
+// (offsetHeight), not scrollHeight: what hangs out of a part unseen (a hover help, absolute) and what a slide clips do not
+// change them; a part the fit holds (its max-height) is read at its content's height, so new content in it is seen (alpha.95)
 let fitSig = "";
-function fitIfChanged(s) {
-  const t = s && s.querySelector(":scope > .text, .only:not([hidden]) > .text"); if (!t) return;
+function fitSigOf(s) {
+  const t = s && s.querySelector(":scope > .text, .only:not([hidden]) > .text"); if (!t) return "";
+  const box = (e) => (e.getClientRects().length ? (e.style.maxHeight ? "h" + e.scrollHeight : e.offsetHeight) : 0);
   const parts = [...t.querySelectorAll(".ros, .morectl, .controls, .turns")];
-  const sig = cur + "|" + step + "|" + [...t.children].map((c) => (c.getClientRects().length ? c.scrollHeight : 0)).join(",") + "|" + parts.map((e) => e.scrollHeight + (e.open ? "o" : "")).join(",") + "|" + [...s.querySelectorAll(".capsule")].map((c) => c.offsetTop).join(",");
-  if (sig === fitSig) return; fitSig = sig; fitColumn(s); fitSig = cur + "|" + step + "|" + [...t.children].map((c) => (c.getClientRects().length ? c.scrollHeight : 0)).join(",") + "|" + parts.map((e) => e.scrollHeight + (e.open ? "o" : "")).join(",") + "|" + [...s.querySelectorAll(".capsule")].map((c) => c.offsetTop).join(",");
+  return cur + "|" + step + "|" + [...t.children].map((c) => (c.getClientRects().length ? c.offsetHeight : 0)).join(",") + "|" + parts.map((e) => box(e) + (e.open ? "o" : "")).join(",") + "|" + [...s.querySelectorAll(".capsule")].map((c) => c.offsetTop).join(",");
+}
+function fitIfChanged(s) {
+  if (fitMoving(s)) return; // (its slide ends first; what changed meanwhile is fitted then)
+  const sig = fitSigOf(s); if (!sig || sig === fitSig) return;
+  fitSig = sig; fitColumn(s); fitSig = fitSigOf(s);
 }
 { let fitT = 0, busy = false;
   // a fit changes the column's size, which the observer sees: its own changes are not answered (no loop), and only a fold or a
-  // control the reader opens is fitted at once (a paper, 2026-11-23: an observer answering itself kept a page from starting)
-  const fit = () => { if (busy) return; busy = true; try { fitColumn(slides[cur]); } catch (e) {} requestAnimationFrame(() => requestAnimationFrame(() => { busy = false; })); };
+  // control the reader opens is fitted at once (a paper, 2026-11-23: an observer answering itself kept a page from starting).
+  // The observer, the timer and a click fit only what has changed, and never while a slide runs (alpha.95: before, each of
+  // them fitted the column again whatever it showed, every 1.5 s at least, and started the slide again)
+  const fit = () => { if (busy || fitMoving(slides[cur])) return; busy = true; try { fitIfChanged(slides[cur]); } catch (e) {} requestAnimationFrame(() => requestAnimationFrame(() => { busy = false; })); };
   const later = () => { clearTimeout(fitT); fitT = setTimeout(fit, 30); };
   const now = () => { fit(); later(); };
   document.addEventListener("toggle", now, true); document.addEventListener("click", later, true); addEventListener("resize", later);
@@ -9953,8 +10001,9 @@ function turnNow(sec) {
       // (2026-11-17: any control no step names, not the tries alone; on arrival a page shows its first step only)
       (el.closest("label.slider") || el).classList.toggle("later", !open && (named.has(n) ? !reached.has(n) : true));
     }
-    // the readouts come with the first try's numbers: until a step is done there is nothing of the reader's to read
-    for (const r of box.querySelectorAll(".ros")) r.classList.toggle("later", !all && at === 0 && lis.length > 0);
+    // the readouts are there from arrival, dimmed until a step is done, then full, in place: no layout jump (AmI, 2026-12-02,
+    // alpha.95: “第一步前也显示读数”, after a think-aloud's “no reading” on pages whose readouts waited for the first try)
+    for (const r of box.querySelectorAll(".ros")) { r.classList.remove("later"); r.classList.toggle("pre", !all && at === 0 && lis.length > 0); }
     for (const g of box.querySelectorAll(".presets")) g.classList.toggle("later", ![...g.querySelectorAll(".btn")].some((b) => !b.classList.contains("later")));
     for (const m of box.querySelectorAll(".morectl")) m.classList.toggle("later", !open);
     const more = ol.nextElementSibling; if (more && more.matches(".allctl")) more.hidden = open;
@@ -11368,7 +11417,9 @@ for (const sec of document.querySelectorAll(".slide.sim")) {
   for (const all of sec.querySelectorAll(".allctl")) {
     const b = document.createElement("button"); b.type = "button"; b.className = "allctl again"; b.textContent = "↺ Start again";
     b.title = "Every control back to where this page began";
-    b.addEventListener("click", (e) => { e.stopPropagation(); const st = SIMS[id]; if (!st) return; st.undo = {}; setMany(id, Object.fromEntries(Object.entries(st.ctl0).filter(([k]) => k !== "auto"))); st.rest = st.cfg.rest.slice(); syncControls(id); });
+    // (a layout's page, js/layout.js: its controls as given and its first layout put back; alpha.95: it has no rest, and
+    // the button threw “Cannot convert undefined or null to object” and put nothing back, a check's page error on a paper)
+    b.addEventListener("click", (e) => { e.stopPropagation(); const st = SIMS[id]; if (!st) return; st.undo = {}; setMany(id, Object.fromEntries(Object.entries(st.ctl0 || {}).filter(([k]) => k !== "auto"))); if (st.layout) { if (st.act) st.act("layout:" + Object.keys(st.cfg.layouts)[0]); } else st.rest = st.cfg.rest.slice(); syncControls(id); });
     all.after(b);
   }
   for (const el of sec.querySelectorAll("[data-act]")) el.addEventListener("click", (e) => { e.stopPropagation(); if (el.dataset.act === "reset") SIMS[id].reset(); if (el.dataset.act === "clear" && PAGES[id].clear) PAGES[id].clear(); if (SIMS[id].act) { SIMS[id].act(el.dataset.act); syncControls(id); } lightBy(id, el.dataset.act, undefined, el); turnUsed(id, "act:" + el.dataset.act); });
@@ -12801,7 +12852,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.94","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261202T041712","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.96","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261202T174947","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
