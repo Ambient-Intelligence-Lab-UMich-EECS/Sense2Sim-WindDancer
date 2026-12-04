@@ -11398,7 +11398,18 @@ function setMany(id, to) {
   ks.forEach((k, i) => { st.pre = { i, n: ks.length }; onControl(id, k, to[k]); });
   delete st.pre;
 }
+// One press, one change (alpha.97): a preset that two listeners take for the same press (the kit's and a model's own,
+// each calling applyPreset) is applied once. The second call would take it back at once (pressed again, it stands), and
+// the reader's press would change nothing. The press is the event being handled (window.event); a call outside one (a
+// model's own timer) is always applied.
+function pressOnce(el) {
+  const ev = typeof window !== "undefined" ? window.event : null; if (!ev || typeof ev !== "object") return true;
+  const seen = ev.__swPressed || (ev.__swPressed = new Set());
+  if (seen.has(el)) return false;
+  seen.add(el); return true;
+}
 function applyPreset(id, el) {
+  if (!pressOnce(el)) return;
   const st = SIMS[id], to = JSON.parse(el.dataset.to), name = el.dataset.preset; st.undo = st.undo || {};
   if (el.getAttribute("aria-pressed") === "true" && st.undo[name]) { setMany(id, st.undo[name]); delete st.undo[name]; syncControls(id); lightBy(id, "preset", name, el); return; }
   st.undo[name] = Object.fromEntries(Object.keys(to).filter((k) => k !== "auto" && st.ctl[k] !== to[k]).map((k) => [k, st.ctl[k]]));
@@ -11424,6 +11435,36 @@ for (const sec of document.querySelectorAll(".slide.sim")) {
   }
   for (const el of sec.querySelectorAll("[data-act]")) el.addEventListener("click", (e) => { e.stopPropagation(); if (el.dataset.act === "reset") SIMS[id].reset(); if (el.dataset.act === "clear" && PAGES[id].clear) PAGES[id].clear(); if (SIMS[id].act) { SIMS[id].act(el.dataset.act); syncControls(id); } lightBy(id, el.dataset.act, undefined, el); turnUsed(id, "act:" + el.dataset.act); });
   syncControls(id);
+}
+// A page outside the simulators' sections whose model keeps a simulator's state for it (SIMS[id]; alpha.97). The
+// Real-to-Simulation Gap is a dense page, not a sim one (template/content.mjs), and before alpha.97 its presets and
+// controls were wired nowhere: a model that kept the page's state in SIMS and left its buttons to the kit had buttons
+// that did nothing (a reader's think-aloud, 2026-12-03, on a paper's Real-to-Simulation Gap: “This button is broken. I
+// can not click it.”). They are taken here by one listener on the page's section, not one on each button:
+// - a model's own listener on a button (the example's sim-real: the page runs no live chain, so its buttons are its own)
+//   runs first and stops the press there (e.stopPropagation()), so this one never sees it;
+// - a model's own listener that calls applyPreset and lets the press go on: applyPreset takes one press once (pressOnce);
+// - a slider a model's own listener has set already: its value is not set again.
+// A page whose model keeps no state in SIMS (the example's sim-real) is left to its model, as before.
+const simState = (id) => { const st = SIMS[id]; return st && st.ctl && st.cfg ? st : null; };
+for (const sec of document.querySelectorAll(".slide:not(.sim)")) {
+  if (!sec.id || !sec.querySelector("[data-preset], [data-ctl]")) continue;
+  const id = sec.id;
+  sec.addEventListener("click", (e) => {
+    const st = simState(id), el = st && e.target && e.target.closest ? e.target.closest("[data-preset], button[data-ctl]") : null;
+    if (!el || !sec.contains(el) || el.disabled) return;
+    e.stopPropagation();
+    if (el.dataset.preset !== undefined) { applyPreset(id, el); return; }
+    const k = el.dataset.ctl, v = el.dataset.set ? setOf(el.dataset.set) : !st.ctl[k];
+    if (v !== st.ctl[k]) onControl(id, k, v);
+    syncControls(id); lightBy(id, k, v, el); turnUsed(id, "ctl:" + k);
+  });
+  sec.addEventListener("input", (e) => {
+    const st = simState(id), el = st && e.target && e.target.closest ? e.target.closest("input[data-ctl]") : null;
+    if (!el || !sec.contains(el) || st.ctl[el.dataset.ctl] === +el.value) return;
+    onControl(id, el.dataset.ctl, +el.value); syncControls(id); lightBy(id, el.dataset.ctl, undefined, el); turnUsed(id, "ctl:" + el.dataset.ctl);
+  });
+  if (simState(id)) syncControls(id);
 }
 // ================================================================ the handles: a thing moved as the paper moves it
 // A thing the reader moves has the degrees of freedom the paper gives it (the design cell's `dof`,
@@ -12852,7 +12893,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.96","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261202T174947","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.97","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261204T054823","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
@@ -12962,23 +13003,35 @@ async function s2sPost(payload) {
   catch (e) { return { ok: false, why: e.message }; }
 }
 const s2sUnsent = () => "s2s-unsent:" + s2sSite();
+// (alpha.97) a post may carry a key (s2sSend's second argument: an author's page, or the signed whole): a newer post of
+// the same key replaces the one kept, sent or not, so a page scored again offline is sent once, as it stands. The key
+// goes with the kept post (__key) and not to the collection; a kept post sent later says so, "s2s-sent" { key }.
+const s2sQueue = () => { try { return JSON.parse(localStorage.getItem(s2sUnsent()) || "[]"); } catch (e) { return []; } };
+const s2sQueueSet = (q) => { try { if (q.length) localStorage.setItem(s2sUnsent(), JSON.stringify(q.slice(-60))); else localStorage.removeItem(s2sUnsent()); } catch (e) {} };
 let s2sFlushing = false;
 async function s2sFlush() {
   if (s2sFlushing) return; s2sFlushing = true;
   try {
-    const q = JSON.parse(localStorage.getItem(s2sUnsent()) || "[]"); localStorage.removeItem(s2sUnsent());
-    const left = []; for (const p of q) if (!(await s2sPost(p)).ok) left.push(p);
-    if (left.length) localStorage.setItem(s2sUnsent(), JSON.stringify([...left, ...JSON.parse(localStorage.getItem(s2sUnsent()) || "[]")].slice(-60)));
+    const q = s2sQueue(); s2sQueueSet([]);
+    const left = [];
+    for (const p of q) { const { __key, ...body } = p; if ((await s2sPost(body)).ok) { if (__key) dispatchEvent(new CustomEvent("s2s-sent", { detail: { key: __key } })); } else left.push(p); }
+    // (kept again, but not where a newer post of its key came meanwhile)
+    const now = s2sQueue(), newer = new Set(now.map((p) => p.__key).filter(Boolean));
+    if (left.length) s2sQueueSet([...left.filter((p) => !(p.__key && newer.has(p.__key))), ...now]);
   } catch (e) {}
   s2sFlushing = false;
 }
-async function s2sSend(payload) {
+async function s2sSend(payload, key = "") {
   const j = await s2sPost(payload);
+  if (key) s2sQueueSet(s2sQueue().filter((p) => p.__key !== key)); // (this one is newer than any kept of its key)
   if (j.ok) s2sFlush();
-  else { try { const q = JSON.parse(localStorage.getItem(s2sUnsent()) || "[]"); q.push(payload); localStorage.setItem(s2sUnsent(), JSON.stringify(q.slice(-60))); } catch (e) {} }
-  return j;
+  else s2sQueueSet([...s2sQueue(), key ? { ...payload, __key: key } : payload]);
+  return { ...j, kept: !j.ok }; // (not sent: the collection said no, or the network failed; kept, sent again)
 }
-if (typeof document !== "undefined") { try { if (JSON.parse(localStorage.getItem(s2sUnsent()) || "[]").length) s2sFlush(); } catch (e) {} }
+if (typeof document !== "undefined") {
+  try { if (s2sQueue().length) s2sFlush(); } catch (e) {}
+  addEventListener("online", () => s2sFlush()); // (alpha.97) the network back: what is kept goes at once
+}
 // The board of all the pages, for a review before something is sent (the owner, 2026-11-22: “直接用think aloud的选页那个
 // 功能，鼠标分级hover可以看页面的打分…并且允许用户在这个界面修改”): S2S_BOARD({ label, top, badge(p), side(el, i, api),
 // miss(p), foot(el, api) }) opens it; badge: what a page's tile says (HTML); miss: the pages that still want something
@@ -13624,7 +13677,8 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
   }
 })();
 // The authors' check (alpha.82; the owner, 2026-11-21: “每一页结束后要选分数”). A reader who picks “Paper authors” on
-// the first page in this visit (or opens the page with ?author=1) is asked, at the end of each page (→ after its last step), two
+// the first page in this visit, or comes by the study's link for the authors (?study=1&reader=authors; alpha.97), or
+// opens the page with ?author=1, is asked, at the end of each page (→ after its last step), two
 // scores from 1 to 5: Accurate (does the page say what the paper says?) and Quality (is it clear and well made?).
 // The next page waits until both are given (no skipping; the owner, 2026-11-21: “能不能不要跳过”). A pill at the bottom left gives the card at
 // any time. The scores are kept in the browser (by the site, the reader's name and the page's id). Not in the kit's own
@@ -13656,10 +13710,18 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
   // remembers it (sessionStorage), so a reload goes on
   const PICKED = "s2s-authors-picked";
   let picked = false; try { picked = sessionStorage.getItem(PICKED) === "1"; } catch (e) {}
-  const on = () => forced || (!tool && s2sStudy() && picked && typeof rdPick !== "undefined" && rdPick === "authors"); // (User study mode off: no scores, js/feedback.js)
+  const isAuthor = () => typeof rdPick !== "undefined" && rdPick === "authors";
+  const keepPicked = (v) => { picked = v; try { if (v) sessionStorage.setItem(PICKED, "1"); else sessionStorage.removeItem(PICKED); } catch (e) {} };
+  // (alpha.97) the pick confirmed in this visit, three ways: “Paper authors” pressed on the first page; the study's link for
+  // the authors, ?reader=authors in the address; or the kind picked before, carried past the first page (it stood pressed
+  // there and the reader went on: go, below). Before, the press alone counted: a study link with &reader=authors, or a
+  // pick kept from before, made the reader an author for the questions (js/survey.js, js/feedback.js s2sReader) while no
+  // score card came and nothing was sent.
+  if (q0.get("reader") === "authors" && s2sStudy() && isAuthor()) keepPicked(true);
+  const on = () => forced || (!tool && s2sStudy() && picked && isAuthor()); // (User study mode off: no scores, js/feedback.js)
   document.addEventListener("click", (e) => {
     const c = e.target.closest && e.target.closest(".gwho [data-reader]"); if (!c) return;
-    setTimeout(() => { picked = typeof rdPick !== "undefined" && rdPick === "authors"; try { if (picked) sessionStorage.setItem(PICKED, "1"); else sessionStorage.removeItem(PICKED); } catch (e2) {} paint(); }, 0);
+    setTimeout(() => { keepPicked(isAuthor()); paint(); }, 0);
   }, true);
   const site = s2sSite(), title = s2sWhere().siteTitle || site;
   const KEY = () => "s2s-author:" + site + ":" + s2sWho(); // by reader: another name at the same machine starts afresh
@@ -13667,6 +13729,10 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
   const load = () => { scores = {}; signer = ""; sentAt = ""; try { const s = JSON.parse(localStorage.getItem(KEY()) || "null"); if (s) { scores = s.scores || {}; signer = s.who || ""; sentAt = s.sent || ""; } } catch (e) {} };
   load();
   const keep = () => { s2sVisitKeep(); try { localStorage.setItem(KEY(), JSON.stringify({ scores, who: signer, sent: sentAt })); } catch (e) {} };
+  // (alpha.97) the fullest record of this visit's scores under any name (KEY is the name and the visit: a name given or
+  // changed after the scores, before alpha.97, left them under the name before, and the certificate went out empty)
+  const visitRecord = () => { let best = null, n = 0; try { for (const k of Object.keys(localStorage)) if (k.startsWith("s2s-author:" + site + ":") && k.endsWith("#" + s2sVisitId)) { const r = JSON.parse(localStorage.getItem(k) || "null"), m = r && r.scores ? Object.values(r.scores).filter((x) => x && x.a && x.q).length : 0; if (m > n) { n = m; best = r; } } } catch (e) {} return best; };
+  const nScored = (sc) => Object.values(sc || {}).filter((x) => x && x.a && x.q).length;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const css = `
 /* the left corner mirrors the right one (js/feedback.js): the medal as the S, 44 px, 14 px in; its pill as “My notes” */
@@ -13945,8 +14011,8 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
       <button class="aubtn" type="button" data-x="all" title="Every page on one board: which are rated; click one to rate it or change its scores">Rating summary ›</button>
       ${then ? `<button class="aubtn auprimary" type="button" data-x="next" ${done(id) ? "" : "disabled"}>${lastOne ? "Finish" : "Next page →"}</button>` : ""}</div></div>`;
     document.body.append(card); paint();
-    card.querySelectorAll(".ausc button").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const all0 = rated() === N; scores[id] = Object.assign({}, scores[id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep();
-      // (nothing is sent as a page is scored: the scores are looked over, then sent whole, openReview)
+    card.querySelectorAll(".ausc button").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const all0 = rated() === N; scores[id] = Object.assign({}, scores[id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep(); sendPage(id);
+      // (each page sent as it is scored, sendPage; the whole looked over at the end, then sent signed, the certificate)
       if (!all0 && rated() === N) { closeCard(); S2S_WRAPUP(() => {}); return; } // every page rated: the scores to look over, then the certificate
       const r = resume; openCard(r); });
     card.querySelector('[data-x="how"]').onclick = (e) => { e.stopPropagation(); intro(); };
@@ -14004,7 +14070,10 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
   // brought the card while the clip waited, and → then played the clip or brought the card by how far the clip had got:
   // a paper's and a paper's study walks failed at a different step each run)
   const owes = () => on() && !done() && rateable().some((p) => p.i === cur) && (isExp() || (step >= stepsOf(slides[cur]) && !held()));
+  const askAt = slides.findIndex((x) => x.querySelector(".goal.pick .gwho [data-reader]"));
   const go0 = go; go = function (i, s) {
+    // (alpha.97) past the first page with “Paper authors” standing picked: the pick confirmed in this visit (on, above)
+    if (!picked && !tool && cur === askAt && i > cur && s2sStudy() && isAuthor()) keepPicked(true);
     if (introOpen && i !== cur) return void nudgeIntro();
     // a reader out of the study, a simulation the authors scored: their certificate is a page of its own after the second
     // page, once a visit (the owner, 2026-11-22: “bandage页面显示到第二页后面一页…给大家一个预期”)
@@ -14053,7 +14122,7 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
           <div class="aum aua"><div class="aulab"><b>Accurate</b><span>Does this page say what the paper says?</span></div><div class="ausc">${scale("a")}</div></div>
           <div class="aum auq"><div class="aulab"><b>Quality</b><span>Is it clear and well made?</span></div><div class="ausc">${scale("q")}</div></div>
           <p><button type="button" class="fbbtn" data-x="open">Open this page</button></p>`;
-        el.querySelectorAll(".ausc button").forEach((b) => b.onclick = () => { scores[p.id] = Object.assign({}, scores[p.id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep(); api.refresh(); this.side(el, i, api); paint(); });
+        el.querySelectorAll(".ausc button").forEach((b) => b.onclick = () => { scores[p.id] = Object.assign({}, scores[p.id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep(); sendPage(p.id); api.refresh(); this.side(el, i, api); paint(); });
         el.querySelector('[data-x="open"]').onclick = () => { went = true; api.close(); go(i, 0); };
       },
       foot(el, api) { const n = left(); el.innerHTML = `<span>${n ? `${n} of ${R.length} pages not scored` : `All ${R.length} pages scored`}</span><button type="button" class="fbbtn fbgo" ${n ? "disabled" : ""}>Confirm and sign →</button>`;
@@ -14088,11 +14157,29 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
   // what is posted: the pages given, each with its two scores (N/A as N/A) and when it was scored
   const post = (mode, list) => ({ kind: "scores", mode, site, ...s2sWhere(), version: s2sKit(), user: s2sUser(), who: signer || s2sUser(), ua: navigator.userAgent, pages: rateable().length, rated: rated(), avg: { a: +avg("a").toFixed(2), q: +avg("q").toFixed(2) },
     scores: list.filter((p) => scores[p.id] && (scores[p.id].a || scores[p.id].q)).map((p) => ({ page: p.name, pageId: p.id, a: scores[p.id].a === "na" ? "N/A" : scores[p.id].a || "", q: scores[p.id].q === "na" ? "N/A" : scores[p.id].q || "", at: scores[p.id].at || "" })) });
+  // (alpha.97; AmI, 2026-12-04: “能不能打一页回传一页呢，有修改的话再回传修改呢”) each page's scores sent as soon as both are
+  // given, and again at each change: kind "scores", mode "page" (tools/feedback/Code.gs: a row of kind “page”; a page
+  // scored again comes again, the later counts). Through the resend queue (js/feedback.js, s2sSend): one that fails is
+  // kept and sent again, the latest of a page replacing one kept of it (its key).
+  const sendPage = (id) => { if (!on() || !(scores[id] && scores[id].a && scores[id].q)) return; const p = rateable().find((x) => x.id === id); if (p) s2sSend(post("page", [p]), "page:" + KEY() + ":" + id); };
+  // the signed whole (kind "scores", mode "certificate"), through the resend queue too (alpha.97: it was a plain post, and
+  // one that failed was lost); never an empty list (the collection answers it “nothing to keep”), so where this record
+  // holds no scores, this visit's fullest record under any name is taken (visitRecord)
+  const certKey = () => "certificate:" + KEY();
+  async function sendScores() {
+    if (!rated()) { const r = visitRecord(); if (r && nScored(r.scores)) { scores = r.scores; signer = signer || r.who || ""; keep(); paint(); } }
+    if (!rated()) return { ok: false, why: "no page scored yet", kept: false };
+    if (!signer) signer = s2sUser();
+    const r = await s2sSend(post("certificate", rateable()), certKey());
+    if (r.ok) { sentAt = new Date().toISOString(); keep(); }
+    return r;
+  }
+  // a certificate kept and sent later by itself (the network back, the next post, the next visit): sent
+  addEventListener("s2s-sent", (e) => { if (e.detail && e.detail.key === certKey() && !sentAt) { sentAt = new Date().toISOString(); keep(); paint(); const b = sheet && sheet.querySelector('[data-x="send"]'); if (b) { b.textContent = "Sent ✓ Thank you"; b.disabled = true; } } });
   async function send(btn) {
     btn.disabled = true; btn.textContent = "Sending…";
-    const { ok, why } = await s2sPost(post("certificate", rateable()));
-    btn.textContent = ok ? "Sent ✓ Thank you" : `Not sent (${why || "no answer"}): try again`; btn.disabled = ok;
-    if (ok) { sentAt = new Date().toISOString(); keep(); }
+    const { ok, why, kept } = await sendScores();
+    btn.textContent = ok ? "Sent ✓ Thank you" : kept ? `Not sent yet (${why || "no answer"}): kept in this browser and sent by itself when the network is back; or try again` : `Not sent (${why || "no answer"}): try again`; btn.disabled = ok;
   }
   AU_REVIEW = (then) => S2S_WRAPUP(then); // (every page scored: the end's summary, js/feedback.js) // (an author who scored nothing yet is shown every page to score)
   // the Scores tab of the end's summary (js/feedback.js, S2S_TABS): an author's alone
@@ -14104,7 +14191,7 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
     miss: (p) => rateable().some((r) => r.i === p.i) && !done(p.id),
     ready: () => { const n = rateable().filter((p) => !done(p.id)).length; return n ? `${n} page${n > 1 ? "s" : ""} not scored` : ""; },
     alone: (then) => (on() && !sentAt ? openCert(then) : then && then()),
-    send: async () => { if (!w8()) return; if (!signer) signer = s2sUser(); const r = await s2sPost(post("certificate", rateable())); if (r.ok) { sentAt = new Date().toISOString(); keep(); } return (then) => openCert(then); },
+    send: async () => { if (!w8()) return; await sendScores(); return (then) => openCert(then); },
     panel(el, i, redraw) {
       const P = allPages(), R = rateable();
       if (i < 0) { const n = R.filter((p) => !done(p.id)).length; el.innerHTML = `<p>${n ? `<b>${n} of ${R.length} pages not scored</b>: framed in orange on the board.` : `All ${R.length} pages scored.`}</p><label class="fbdim" for="s2ssign">Your name, as it shows on the certificate</label><input id="s2ssign" class="s2sname" value="${esc(signer || s2sUser())}">`;
@@ -14112,12 +14199,19 @@ const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.do
       if (!R.some((r) => r.i === i)) { el.innerHTML = `<p class="fbdim">This page has none of the paper's content: it takes no scores.</p>`; return; }
       const id = P[i].id, s = scores[id] || {}, scale = (k) => [1, 2, 3, 4, 5].map((v) => `<button type="button" data-k="${k}" data-v="${v}" class="${s[k] === v ? "auon" : ""}${v === "na" ? " auna" : ""}" aria-pressed="${s[k] === v}">${v === "na" ? "N/A" : v}</button>`).join("");
       el.innerHTML = `<div class="aum aua"><div class="aulab"><b>Accurate</b><span>Does this page say what the paper says?</span></div><div class="ausc">${scale("a")}</div></div><div class="aum auq"><div class="aulab"><b>Quality</b><span>Is it clear and well made?</span></div><div class="ausc">${scale("q")}</div></div>`;
-      el.querySelectorAll(".ausc button").forEach((b) => b.onclick = () => { scores[id] = Object.assign({}, scores[id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep(); paint(); redraw(); });
+      el.querySelectorAll(".ausc button").forEach((b) => b.onclick = () => { scores[id] = Object.assign({}, scores[id], { [b.dataset.k]: b.dataset.v === "na" ? "na" : +b.dataset.v, at: new Date().toISOString() }); keep(); sendPage(id); paint(); redraw(); });
     } });
   const w8 = () => on();
   // the reader picked or changed: the pill and the seal follow; another reader's name: that reader's scores
   addEventListener("click", () => setTimeout(paint, 0), true);
-  addEventListener("s2s-user", () => { if (card) closeCard(); load(); introShown = false; sealKey = ""; paint(); });
+  addEventListener("s2s-user", () => {
+    if (card) closeCard();
+    const was = { scores, signer, sentAt };
+    load();
+    // (alpha.97) the name given or changed in this visit: what this visit scored goes with it, where the new name has none
+    // of its own (before, the scores stayed under the name before, and what was sent after was an empty list)
+    if (!nScored(scores) && nScored(was.scores)) { scores = was.scores; signer = signer || was.signer; sentAt = was.sentAt; keep(); }
+    introShown = false; sealKey = ""; paint(); });
   paint();
 })();
 // The user study's questions, in the slides (alpha.82; the owner, 2026-11-21: “这个questionnaire要做进去 … 所有用户都要填”).
