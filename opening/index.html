@@ -191,7 +191,7 @@ a.hnode .htext strong::after { content: " ›"; color: var(--ink-3); } a.hnode:h
    ball a number of visits (at most 5 balls high); the balls drop in, column by column, as the pill comes in; this week's top ball pulses */
 .plays .pl-stack { display: block; width: 56px; height: 36px; overflow: visible; }
 .plays .pl-stack .b { opacity: 0; transform: translateY(-14px); transition: transform .55s cubic-bezier(.3,1.5,.5,1) var(--d), opacity .25s ease var(--d); }
-.plays .pl-stack .e { fill: rgba(255,255,255,.12); }
+.plays .pl-stack .h { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 1; }
 .plays.on .pl-stack .b { opacity: 1; transform: none; }
 .plays .pl-stack .ring { fill: none; stroke: var(--acoustic); stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .plays.on .pl-stack .ring { animation: pring 2.2s ease-out var(--d) infinite; }
@@ -329,12 +329,14 @@ window.S2S_PRELOAD = ["../library/OBJ-jbl_lsr308.txt","../library/A06.txt","../l
     var kept = Object.keys(weeks || {}).reduce(function (a, k) { return a + (+weeks[k] || 0); }, 0); if (visits > kept) out[7] += visits - kept;
     return out;
   }
+  // (alpha.104; the owner, 2026-12-05: “球前面要是没有别空着…”, then “没有数据的不要不画 用空心球填一层”) a week with no try is one
+  // hollow ball, the same size, in its column: all 8 weeks drawn, the empty ones as outlines
   function stack(v) {
     var R = 5, unit = Math.max(1, Math.ceil(Math.max.apply(null, v) / R)), col = ["#d9f272", "#b9e08a", "#93c7a8", "#7fb0d8", "#6b98ff", "#8a9cff", "#a8a0ff", "#c7a2ff"];
     var D = 5.4, G = 1.6, out = "", ring = "";
     v.forEach(function (x, c) {
-      var n = x > 0 ? Math.max(1, Math.round(x / unit)) : 0, cx = 3 + c * (D + G);
-      if (!n) { out += '<circle class="e" cx="' + cx.toFixed(1) + '" cy="' + (36 - D / 2 - .5).toFixed(1) + '" r="1"/>'; return; }
+      var n = x > 0 ? Math.max(1, Math.round(x / unit)) : 0, cx = 3 + c * (D + G), d0 = (0.12 + 0.09 * c).toFixed(2) + "s";
+      if (!n) { out += '<circle class="b h" style="--d:' + d0 + '" cx="' + cx.toFixed(1) + '" cy="' + (36 - D / 2 - .5).toFixed(1) + '" r="' + (D / 2 - .5) + '"/>'; return; }
       for (var r = 0; r < Math.min(n, R); r++) { var cy = 36 - D / 2 - .5 - r * (D + G), d = (0.12 + 0.09 * c + 0.05 * r).toFixed(2) + "s";
         out += '<circle class="b" style="--d:' + d + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (D / 2) + '" fill="' + col[c] + '"/>';
         if (c === v.length - 1 && r === Math.min(n, R) - 1) ring = '<circle class="ring" style="--d:' + (parseFloat(d) + .6).toFixed(2) + 's" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (D / 2) + '"/>'; }
@@ -349,7 +351,7 @@ window.S2S_PRELOAD = ["../library/OBJ-jbl_lsr308.txt","../library/A06.txt","../l
     el.setAttribute("aria-label", "Tried " + txt + " " + who);
     var wk = lastWeeks(weeks, visits || 0);
     var st = stack(wk);
-    el.title = "Tries per week, the last 8 weeks (one ball = " + st.unit + (st.unit === 1 ? " try" : " tries") + "): " + wk.join(", ");
+    el.title = "Tries per week, the last 8 weeks (one ball = " + st.unit + (st.unit === 1 ? " try" : " tries") + "; a hollow ball: none that week): " + wk.join(", ");
     el.innerHTML = st.svg
       + '<span aria-hidden="true">Tried</span><span class="pl-n" aria-hidden="true">' + txt.split("").map(function (ch) { return /\d/.test(ch) ? '<span class="pl-d"><span data-d="' + ch + '">' + "0123456789".split("").map(function (d) { return "<b>" + d + "</b>"; }).join("") + "</span></span>" : "<span>" + ch + "</span>"; }).join("") + "</span>"
       + '<span aria-hidden="true">' + who + '</span>';
