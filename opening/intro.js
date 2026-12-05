@@ -55,6 +55,8 @@
   // past it (of the whole scroll): the five steps lit in turn, the authors' check, the way in
   var STORY = 0.64, HOW = [0.665, 0.84], BADGE = [0.86, 0.9, 0.93], GO = [0.945, 0.985];
   var FLY_DUR = 0.42;
+  // (alpha.102) no authors' check (no scores): the way in comes where the check would be, so no long empty scroll before it
+  if (window.S2S_PAPER && window.S2S_PAPER.scored === false) GO = [0.86, 0.9];
 
   // ---------------------------------------------------------------- the papers
   // the galaxies' colours, as the per-paper page's flight (night sky), and darker ones for a white sheet
@@ -956,7 +958,7 @@
   // →/Space or ← go one stop, and a scroll let go anywhere between stops is brought to the nearest one.
   // (each of the five steps of how it works a stop of its own, where its node is fully lit: HOW, a fifth of it each)
   // (the story's stops, of the whole scroll: the title, the wall, all the papers, the Universe, the 3D assets, the World; then how it works)
-  var STOPS = [0, 0.115, 0.237, 0.349, 0.458, 0.573, 0.655].concat([0, 1, 2, 3, 4].map(function (n) { return HOW[0] + (HOW[1] - HOW[0]) * (0.2 * n + 0.17); }), PAPER && PAPER.scored === false ? [] : [0.895], [0.98]);
+  var STOPS = [0, 0.115, 0.237, 0.349, 0.458, 0.573, 0.655].concat([0, 1, 2, 3, 4].map(function (n) { return HOW[0] + (HOW[1] - HOW[0]) * (0.2 * n + 0.17); }), PAPER && PAPER.scored === false ? [0.91] : [0.895, 0.98]);
   // back from the simulator (its first page, its end's “Start from the beginning”: js/feedback.js, opening): #how, how it works whole
   // a new entry starts at the top: the browser does not put back where the last visit stood (#how aside)
   try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) {}

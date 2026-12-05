@@ -12893,7 +12893,7 @@ const FB_H2C = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2can
 const PAGE_THUMBS = {"about":"thumbs/about.jpg","all":"thumbs/all.jpg","c1":"thumbs/c1.jpg","c2":"thumbs/c2.jpg","demo":"thumbs/demo.jpg","exp-ablation":"thumbs/exp-ablation.jpg","exp-array":"thumbs/exp-array.jpg","exp-general":"thumbs/exp-general.jpg","exp-kg":"thumbs/exp-kg.jpg","exp-kg2":"thumbs/exp-kg2.jpg","exp-physics":"thumbs/exp-physics.jpg","exp-related":"thumbs/exp-related.jpg","exp-world":"thumbs/exp-world.jpg","explore":"thumbs/explore.jpg","gap":"thumbs/gap.jpg","how":"thumbs/how.jpg","idea":"thumbs/idea.jpg","inuse":"thumbs/inuse.jpg","level-1":"thumbs/level-1.jpg","motivation":"thumbs/motivation.jpg","open":"thumbs/open.jpg","s1":"thumbs/s1.jpg","s2":"thumbs/s2.jpg","see":"thumbs/see.jpg","sense2sim":"thumbs/sense2sim.jpg","sim-real":"thumbs/sim-real.jpg","start-2":"thumbs/start-2.jpg","start":"thumbs/start.jpg","terms":"thumbs/terms.jpg","title":"thumbs/title.jpg","use":"thumbs/use.jpg","who":"thumbs/who.jpg"};
 // what each answer says it came from: the simulation (its repository's name, Sense2Sim-<paper>), the kit's version and
 // the kind of reader (as picked on the first page, or the default kind marked "not picked"); tools/site.mjs fills S2S_SITE
-const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.101","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261205T045029","opening":true};
+const S2S_SITE = {"name":"Sense2Sim-WindDancer","kit":"6.0.0-alpha.102","title":"WindDancer: Understanding Acoustic Sensing under Ambient Airflow","url":"https://ambient-intelligence-lab-umich-eecs.github.io/Sense2Sim-WindDancer/","build":"20261205T065131","opening":true};
 const s2sSite = () => S2S_SITE.name || (location.pathname.match(/\/(Sense2Sim-[^/]+)\//) || [])[1] || document.title;
 // (with the page's build: a note names the very version it was written on, so a step moved since can be found; the owner, 2026-11-28)
 const s2sKit = () => [S2S_SITE.kit, S2S_SITE.build].filter(Boolean).join(" · ");
@@ -13021,7 +13021,11 @@ async function s2sFlush() {
   } catch (e) {}
   s2sFlushing = false;
 }
+// (alpha.102) each post says its visit and its mode (the sheet's columns "visit" and "mode"), stamped as it is made:
+// a post kept and sent later keeps its own; one kept by an older kit has none (the columns stay empty)
+const s2sStamp = (payload) => ({ visit: s2sVisitId, study: s2sStudy(), ...payload });
 async function s2sSend(payload, key = "") {
+  payload = s2sStamp(payload);
   const j = await s2sPost(payload);
   if (key) s2sQueueSet(s2sQueue().filter((p) => p.__key !== key)); // (this one is newer than any kept of its key)
   if (j.ok) s2sFlush();
@@ -13090,6 +13094,8 @@ function s2sEnd(then, at) {
       // complete 没做的那些…把他们没做的放成一页”): its button after the words, before “Submit all”
       const acts = tabs.map((t) => (t.act ? t.act() : null)).filter(Boolean);
       el.innerHTML = `<span>${why.length ? why.concat(info).join(" · ") : ["Everything is ready to send"].concat(info).join(" · ")}</span>${acts.map((x, n) => `<button type="button" class="fbbtn fbact" data-act="${n}">${String(x.label).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch])}</button>`).join("")}<button type="button" class="fbbtn fbgo fbsubmit" ${why.length ? "disabled" : ""}>Submit all</button>`;
+      // (alpha.102) the optional signature beside “Submit all”, where the notes are on (out of the study)
+      if (tabs.some((t) => t.key === "notes")) { const sb = s2sSignBox(true), btn = el.querySelector(".fbsubmit"); if (sb && btn) btn.before(sb); }
       el.querySelectorAll("[data-act]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); acts[+b.dataset.act].run(() => { a.refresh(); a.reside(); }); });
       el.querySelector(".fbsubmit").onclick = async () => { const b = el.querySelector(".fbsubmit"); b.disabled = true; b.textContent = "Sending…";
         let after = null; for (const t of tabs) { try { const r = await t.send(); if (typeof r === "function") after = r; } catch (e) {} }
@@ -13135,6 +13141,50 @@ function s2sStudy() {
   if (typeof location === "undefined") return false;
   const q = new URLSearchParams(location.search);
   return ["study", "userstudy", "user_study"].some((k) => q.get(k) === "1");
+}
+// The optional signature (alpha.102; the owner, 2026-12-05: public notes carry no name, so the submit asks for one,
+// not required): out of the user study, the notes' submit has a box "Sign your notes (optional)"; what is written
+// is kept in this browser for the next time and goes with the notes ("signed"). In the study the name card gives the name.
+// (what is sent is what the box on the screen shows; the kept one only fills the box)
+let s2sSignNow = null;
+const s2sSignKept = () => { try { return (localStorage.getItem("s2s-sign") || "").trim().slice(0, 120); } catch (e) { return ""; } };
+const s2sSigned = () => { if (s2sStudy()) return ""; const b = document.getElementById("fbsign"); return (b ? b.value : s2sSignNow != null ? s2sSignNow : "").trim().slice(0, 120); };
+// out of the study, a note carries no study ID kept from an earlier study visit on this browser (a shared machine)
+const s2sNoteUser = () => (s2sStudy() ? s2sUser() : "");
+function s2sSignBox(compact) {
+  if (s2sStudy()) return null;
+  if (compact) { // (in the end's summary: beside “Submit all”, always in sight)
+    const i = document.createElement("input"); i.id = "fbsign"; i.className = "fbsignin"; i.maxLength = 120; i.autocomplete = "name"; i.placeholder = "Sign your notes (optional)"; i.setAttribute("aria-label", "Sign your notes (optional): your name or email");
+    i.style.cssText = "flex:0 1 240px;min-width:150px;box-sizing:border-box;font:15px system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.4);background:rgba(128,128,128,.08);color:inherit";
+    i.value = s2sSignNow != null ? s2sSignNow : s2sSignKept(); i.addEventListener("input", () => { s2sSignNow = i.value; try { localStorage.setItem("s2s-sign", i.value.trim()); } catch (e) {} });
+    return i; }
+  const d = document.createElement("div"); d.className = "fbsignrow"; d.style.cssText = "display:grid;gap:6px;margin-top:12px";
+  d.innerHTML = `<label for="fbsign" style="font:600 16px system-ui,sans-serif">Sign your notes (optional)</label><input id="fbsign" class="s2sname" autocomplete="name" maxlength="120" placeholder="Your name or email" style="width:100%;box-sizing:border-box;font:17px system-ui,sans-serif;padding:8px;border-radius:8px;border:1px solid rgba(128,128,128,.4);background:rgba(128,128,128,.08);color:inherit"><span style="font-size:14px;opacity:.7">So we can tell your notes apart, or write back to you. Leave it empty to send them with no name.</span>`;
+  const i = d.querySelector("input"); i.value = s2sSignNow != null ? s2sSignNow : s2sSignKept();
+  i.addEventListener("input", () => { s2sSignNow = i.value; try { localStorage.setItem("s2s-sign", i.value.trim()); } catch (e) {} });
+  return d;
+}
+// The play counter (alpha.102; the owner, 2026-12-05: “每个paper那边显示多少人玩过”): once a visit, the simulator
+// tells the collection (kind "visit"). The collection counts people as distinct "rid" (a random id this browser keeps
+// for this simulation alone) and visits as distinct "ping" ids, public mode only. Sent only from the published site
+// (github.io, https): not the kit's own browsers (navigator.webdriver), not a file, a local server or a preview.
+// ?visit=1 sends it anyway, marked test (kept in the visits tab, never counted). The ping has its own id per tab and
+// per simulation (sessionStorage "s2s-ping:<site>"), apart from the notes' visit (which a reader may resume), and is
+// marked done only when the collection has it: a page left before it went sends it on the next load.
+(function s2sVisitPing() {
+  if (typeof document === "undefined") return;
+  const q = new URLSearchParams(location.search), test = q.get("visit") === "1";
+  if (!test && (navigator.webdriver || location.protocol !== "https:" || !/\.github\.io$/.test(location.hostname) || q.get("feedback") === "0")) return;
+  const site = s2sSite(), key = "s2s-ping:" + site; let ping = "", rid = "";
+  try { const k = JSON.parse(sessionStorage.getItem(key) || "null"); if (k && k.done) return; ping = (k && k.id) || Date.now().toString(36) + Math.random().toString(36).slice(2, 8); sessionStorage.setItem(key, JSON.stringify({ id: ping })); } catch (e) { ping = "p" + Date.now().toString(36); }
+  try { rid = localStorage.getItem("s2s-rid:" + site) || ""; if (!rid) { rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem("s2s-rid:" + site, rid); } } catch (e) { rid = ""; }
+  const body = JSON.stringify({ kind: "visit", site, ...s2sWhere(), version: s2sKit(), ua: navigator.userAgent, visit: ping, rid, study: s2sStudy(), test, bot: !!navigator.webdriver });
+  fetch(FEEDBACK_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).then((r) => r.json()).then((j) => {
+    if (j && j.ok) try { sessionStorage.setItem(key, JSON.stringify({ id: ping, done: true })); } catch (e) {}
+  }).catch(() => {});
+})();
+async function s2sPlays() {
+  try { const r = await fetch(FEEDBACK_URL + "?counts=1"); const j = await r.json(); return j.ok ? j.counts || {} : {}; } catch (e) { return {}; }
 }
 // The page that asks who the reader is, in a reader's browser (not the kit's own, navigator.webdriver, unless the address
 // asks, ?feedback=1, ?survey=1 or ?author=1), with or without the notes: the pages after it wait for a kind picked.
@@ -13392,6 +13442,7 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
     S.innerHTML = `<div class="fbin"><div class="fbbar"><button class="fbbtn" type="button" data-k="back">← Back to the pages</button><span class="fbgrow"></span><button class="fbbtn" type="button" data-k="add">+ Add a note</button><button class="fbbtn fbprimary" type="button" data-k="submit">Submit all</button></div><div><h1>Your notes</h1><p class="fbmuted" style="margin:4px 0 0">One by one. Change the words, delete a note, draw its box again, or add one; then submit.</p></div><div class="fblist" style="display:grid;gap:18px"></div></div>`;
     document.body.append(S);
     const P = pages(), L = S.querySelector(".fblist");
+    { const sb = s2sSignBox(); if (sb) L.after(sb); }
     const render = () => {
       if (!notes.length) { L.innerHTML = `<p class="fbmuted">No notes yet. Use “+ Add a note”, or go back to the pages and press the S button.</p>`; return; }
       L.innerHTML = notes.map((n, i) => `<article class="fbc"><header><span class="fbnum">${i + 1}</span><strong>${n.page != null ? fbEsc(P[n.page].name) : "The whole simulation"}</strong><span class="fbmuted">${n.page == null ? "no one page" : n.rect ? `page ${n.page + 1}, a part of it` : `page ${n.page + 1}, the whole page`}</span></header>
@@ -13454,7 +13505,7 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
     const P = pages(), sent = notes.filter((n) => n.text.trim());
     if (!sent.length) return dialog(`<p style="margin:0">There is nothing to send yet: write a note first.</p><div class="fbrow"><button class="fbbtn fbprimary" type="button">Close</button></div>`, (d, c) => { d.querySelector("button").onclick = c; });
     const shots = await Promise.all(sent.map((n) => marked(n.shot, n.rect, notes.indexOf(n) + 1)));
-    const payload = { site, ...s2sWhere(), version: s2sKit(), user: s2sUser(), reader: s2sReader(), ua: navigator.userAgent,
+    const payload = { visit: s2sVisitId, study: s2sStudy(), site, ...s2sWhere(), version: s2sKit(), user: s2sNoteUser(), signed: s2sSigned(), reader: s2sReader(), ua: navigator.userAgent,
       notes: sent.map((n) => ({ n: notes.indexOf(n) + 1, page: n.page != null ? P[n.page].name : "The whole simulation", pageId: n.page != null ? P[n.page].id : "", step: n.step ?? "", box: n.rect ? n.rect.map((v) => +v.toFixed(1)) : null, text: n.text.trim(), at: n.at || "", shot: shots[sent.indexOf(n)] || "" })) };
     dialog(`<p style="margin:0">Sending ${sent.length} note${sent.length === 1 ? "" : "s"}…</p>`, () => {});
     const { ok, why } = await s2sPost(payload);
@@ -13480,7 +13531,7 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
   async function sendNotes() {
     const P = pages(), sent = notes.filter((n) => (n.text || "").trim()); if (!sent.length) return;
     const shots = await Promise.all(sent.map((n) => marked(n.shot, n.rect, notes.indexOf(n) + 1)));
-    const { ok } = await s2sPost({ site, ...s2sWhere(), version: s2sKit(), user: s2sUser(), reader: s2sReader(), ua: navigator.userAgent,
+    const { ok } = await s2sPost({ visit: s2sVisitId, study: s2sStudy(), site, ...s2sWhere(), version: s2sKit(), user: s2sNoteUser(), signed: s2sSigned(), reader: s2sReader(), ua: navigator.userAgent,
       notes: sent.map((n) => ({ n: notes.indexOf(n) + 1, page: n.page != null ? P[n.page].name : "The whole simulation", pageId: n.page != null ? P[n.page].id : "", step: n.step ?? "", box: n.rect ? n.rect.map((v) => +v.toFixed(1)) : null, text: n.text.trim(), at: n.at || "", shot: shots[sent.indexOf(n)] || "" })) });
     if (ok) { notes = []; count(); store(); }
   }
@@ -13694,10 +13745,10 @@ pre.fbpre { background: rgba(128,128,128,.08); border-radius: 8px; padding: 10px
 // tab “scores”). A site given the authors' scores (tools/site.mjs --scores) shows
 // the medal to every reader, small in the bar, the certificate on a click: AUTHOR_CERT.
 const AUTHOR_CERT = null;
-// out of the study, every reader sees every place of the authors' scores, N/A where they gave none yet (the owner,
-// 2026-11-22: “非study模式把打分所有相关的都放上去，没分就先写NA，但是都要显示，包括simulation里面”)
+// the authors' scores are shown only where the authors have scored, in and out of the study (the owner, 2026-12-05:
+// “隐藏”; this replaces the N/A marks of 2026-11-22)
 // (in the study too, where the authors have scored: the owner, 2026-11-29: “在正式版上记得加上分数。use study版本也要加”)
-const auCert = () => ((s2sStudy() && !(AUTHOR_CERT && AUTHOR_CERT.scores)) || (typeof navigator !== "undefined" && navigator.webdriver && !/[?&](author|marks)=1(&|$)/.test(location.search)) ? null : /* (not in the kit's own browsers: its stills stay as they were) */ AUTHOR_CERT && AUTHOR_CERT.scores ? AUTHOR_CERT : { scores: {}, none: true });
+const auCert = () => ((s2sStudy() && !(AUTHOR_CERT && AUTHOR_CERT.scores)) || (typeof navigator !== "undefined" && navigator.webdriver && !/[?&](author|marks)=1(&|$)/.test(location.search)) ? null : /* (not in the kit's own browsers: its stills stay as they were) */ AUTHOR_CERT && AUTHOR_CERT.scores && Object.keys(AUTHOR_CERT.scores).length ? AUTHOR_CERT : null);
 let AU_REVIEW = null; // (then) → the author's scores looked over at the end, when they are on and not sent yet (js/survey.js calls it)
 let AU_BLOCKS = () => false; // the author's scores of this page still wanted: → waits for them (js/survey.js asks its questions after)
 const AU_FONT = (typeof document !== "undefined" && getComputedStyle(document.documentElement).getPropertyValue("--font").trim()) || "system-ui, sans-serif"; // the page's own face (css/deck.css), on the medal too
